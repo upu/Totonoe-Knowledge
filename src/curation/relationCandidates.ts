@@ -179,6 +179,31 @@ export function selectRelationCandidates(
   ).slice(0, limit);
 }
 
+export type RelationCandidateDiscoveryOutcome =
+  | { status: "candidates"; candidates: RelationCandidate[] }
+  | { status: "none" }
+  | { status: "unavailable"; reason: string };
+
+export async function discoverRelationCandidates(
+  draft: KnowledgeDraft,
+  search: (query: string) => Promise<readonly KnowledgeSearchResult[]>,
+): Promise<RelationCandidateDiscoveryOutcome> {
+  try {
+    const candidates = selectRelationCandidates(
+      draft,
+      await search(relationCandidateQuery(draft)),
+    );
+    return candidates.length
+      ? { status: "candidates", candidates }
+      : { status: "none" };
+  } catch (error) {
+    return {
+      status: "unavailable",
+      reason: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
 function isRelationKind(value: unknown): value is RelationKind {
   return typeof value === "string" && relationKinds.includes(value as RelationKind);
 }

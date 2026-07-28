@@ -17,6 +17,7 @@
 - Apply accepted relation and Markdown changes only after editable diff review and final human approval
 - Generate and regenerate approval-gated Current Views with bidirectional source tracing and staleness validation
 - Reuse the AI registration model for relation classification and default to GitHub Copilot Auto with configurable model selection
+- Search locally for relation candidates without a preliminary confirmation and only prompt when candidates exist
 
 ## 0.1.0 - 2026-07-15
 
