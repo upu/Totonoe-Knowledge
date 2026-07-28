@@ -4,6 +4,8 @@ import type { KnowledgeDraft } from "../knowledge/types";
 import type { KnowledgeSearchResult } from "../search/searchEngine";
 import {
   classifyRelationCandidates,
+  discoverRelationCandidates,
+  relationCandidateQuery,
   relationKinds,
   selectRelationCandidates,
   type RelationClassifier,
@@ -124,6 +126,43 @@ test("does not boost incompatible version families and ignores entries without a
 
   assert.deepEqual(candidates.map((candidate) => candidate.id), ["K-RHEL"]);
   assert.equal(candidates[0].selectionReasons.some((reason) => reason.includes("version")), false);
+});
+
+test("automatically searches and narrows local relation candidates", async () => {
+  const source = draft();
+  const queries: string[] = [];
+  const outcome = await discoverRelationCandidates(source, async (query) => {
+    queries.push(query);
+    return [
+      result("K-001", "候補", 10, {
+        type: "specification",
+        keywords: ["承認"],
+      }),
+    ];
+  });
+
+  assert.deepEqual(queries, [relationCandidateQuery(source)]);
+  assert.equal(outcome.status, "candidates");
+  if (outcome.status === "candidates") {
+    assert.deepEqual(outcome.candidates.map((candidate) => candidate.id), ["K-001"]);
+  }
+});
+
+test("continues without relations when automatic local search finds no candidates", async () => {
+  const outcome = await discoverRelationCandidates(draft(), async () => []);
+
+  assert.deepEqual(outcome, { status: "none" });
+});
+
+test("continues without relations when automatic local search fails", async () => {
+  const outcome = await discoverRelationCandidates(draft(), async () => {
+    throw new Error("index unavailable");
+  });
+
+  assert.deepEqual(outcome, {
+    status: "unavailable",
+    reason: "index unavailable",
+  });
 });
 
 test("preserves all five relation kinds with a reason and evidence identity", async () => {

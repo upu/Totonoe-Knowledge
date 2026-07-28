@@ -11,9 +11,8 @@ import { TemplateOnlyGenerator } from "../ai/templateOnlyGenerator";
 import { VsCodeLanguageModelGenerator } from "../ai/vsCodeLanguageModelGenerator";
 import {
   classifyRelationCandidates,
-  relationCandidateQuery,
+  discoverRelationCandidates,
   relationKinds,
-  selectRelationCandidates,
   type RelationSuggestion,
 } from "../curation/relationCandidates";
 import {
@@ -371,32 +370,34 @@ async function reviewRelationCandidates(
   context: vscode.ExtensionContext,
   generationModel?: vscode.LanguageModelChat,
 ): Promise<RelationReviewOutcome> {
-  const action = await vscode.window.showInformationMessage(
-    "保存前に、既存Knowledge Entryとの関係候補を理由・根拠付きで確認しますか？",
-    "候補を確認",
-    "省略して続ける",
-  );
-  if (action !== "候補を確認") {
-    return { status: "continue", draft, updates: [] };
-  }
-
-  const search = await vscode.window.withProgress(
+  const discovery = await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Window, title: "関係候補を検索中" },
-    () => searchWorkspaceKnowledge(
-      repositoryRoot,
-      indexRoot,
-      relationCandidateQuery(draft),
-      undefined,
-      { readOnly: true },
+    () => discoverRelationCandidates(
+      draft,
+      async (query) => (
+        await searchWorkspaceKnowledge(
+          repositoryRoot,
+          indexRoot,
+          query,
+          undefined,
+          { readOnly: true },
+        )
+      ).results,
     ),
   );
-  const candidates = selectRelationCandidates(draft, search.results);
-  if (!candidates.length) {
+  if (discovery.status === "unavailable") {
+    void vscode.window.showWarningMessage(
+      `関係候補を検索できなかったため、関係を設定せず登録を続けます: ${discovery.reason}`,
+    );
+    return { status: "continue", draft, updates: [] };
+  }
+  if (discovery.status === "none") {
     void vscode.window.showInformationMessage(
       "比較する既存Entryが見つからなかったため、関係を設定せず登録を続けます。",
     );
     return { status: "continue", draft, updates: [] };
   }
+  const { candidates } = discovery;
 
   const model = await reuseOrSelectModel(
     generationModel,
