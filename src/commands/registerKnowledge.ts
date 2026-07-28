@@ -1,6 +1,10 @@
 import * as vscode from "vscode";
 import { requiresMetadataInput, type GenerationOrigin } from "../ai/generationOrigin";
-import { orderModelsByPreviousSelection } from "../ai/modelSelection";
+import {
+  orderModelsByPreviousSelection,
+  resolveModelPreference,
+  reuseOrSelectModel,
+} from "../ai/modelSelection";
 import { VsCodeRelationCandidateClassifier } from "../ai/relationCandidateClassifier";
 import { buildRelationCandidatePrompt } from "../ai/relationCandidatePrompt";
 import { TemplateOnlyGenerator } from "../ai/templateOnlyGenerator";
@@ -50,6 +54,7 @@ type SelectedGeneratorMode = Exclude<GeneratorMode, "ask">;
 interface GenerationResult {
   generated: GeneratedKnowledge;
   origin: GenerationOrigin;
+  model?: vscode.LanguageModelChat;
 }
 
 const previousModelStorageKey = "totonoeKnowledge.previousLanguageModelId";
@@ -122,6 +127,23 @@ async function chooseLanguageModel(
     return null;
   }
   const previousModelId = context.globalState.get<string>(previousModelStorageKey);
+  const preference = vscode.workspace
+    .getConfiguration("totonoeKnowledge")
+    .get<string>("languageModel", "auto");
+  const resolution = resolveModelPreference(models, preference);
+  if (resolution.status === "selected") {
+    await context.globalState.update(previousModelStorageKey, resolution.model.id);
+    return resolution.model;
+  }
+  if (resolution.status === "unavailable") {
+    void vscode.window.showWarningMessage(unavailableMessage);
+    return null;
+  }
+  if (resolution.configuredModelUnavailable) {
+    void vscode.window.showWarningMessage(
+      `設定されたAIモデル（${preference}）を利用できないため、使用するモデルを選択してください。`,
+    );
+  }
   const selected = await vscode.window.showQuickPick(
     orderModelsByPreviousSelection(models, previousModelId).map((model) => ({
       label: model.name,
@@ -160,7 +182,7 @@ async function generateKnowledge(
             { location: vscode.ProgressLocation.Notification, title: `${model.name}でナレッジ案を生成中`, cancellable: true },
             async (_progress, token) => new VsCodeLanguageModelGenerator(model, token).generate(source),
           );
-          return { generated, origin: "languageModel" };
+          return { generated, origin: "languageModel", model };
         } catch (error) {
           const message = error instanceof vscode.LanguageModelError
             ? `AIモデルを利用できませんでした（${error.code}）。`
@@ -347,6 +369,7 @@ async function reviewRelationCandidates(
   repositoryRoot: vscode.Uri,
   indexRoot: vscode.Uri,
   context: vscode.ExtensionContext,
+  generationModel?: vscode.LanguageModelChat,
 ): Promise<RelationReviewOutcome> {
   const action = await vscode.window.showInformationMessage(
     "保存前に、既存Knowledge Entryとの関係候補を理由・根拠付きで確認しますか？",
@@ -375,9 +398,12 @@ async function reviewRelationCandidates(
     return { status: "continue", draft, updates: [] };
   }
 
-  const model = await chooseLanguageModel(
-    context,
-    "利用できるAIモデルがないため、関係候補を作らず登録を続けます。",
+  const model = await reuseOrSelectModel(
+    generationModel,
+    () => chooseLanguageModel(
+      context,
+      "利用できるAIモデルがないため、関係候補を作らず登録を続けます。",
+    ),
   );
   if (!model || !(await confirmRelationCandidateSend(draft, candidates))) {
     return { status: "continue", draft, updates: [] };
@@ -548,6 +574,7 @@ export async function registerKnowledge(
       location.repositoryRoot,
       location.indexRoot,
       context,
+      result.model,
     );
     if (review.status === "cancelled") return;
     draft = review.draft;
