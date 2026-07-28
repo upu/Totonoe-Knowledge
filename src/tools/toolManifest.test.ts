@@ -41,6 +41,7 @@ test("contributes explicit save and search language model tools", async () => {
   assert.equal(manifest.bin?.["totonoe-knowledge-mcp"], "./dist/mcp-server.js");
   assert.match(manifest.scripts?.package ?? "", /test:mcp/);
   const settings = manifest.contributes?.configuration?.properties ?? {};
+  assert.equal(settings["totonoeKnowledge.languageModel"]?.default, "auto");
   assert.equal(settings["totonoeKnowledge.embedding.provider"]?.default, "disabled");
   assert.equal(settings["totonoeKnowledge.embedding.ollama.endpoint"]?.default, "http://127.0.0.1:11434");
   assert.equal(settings["totonoeKnowledge.embedding.ollama.model"]?.default, "embeddinggemma");

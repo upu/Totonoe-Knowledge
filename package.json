@@ -311,6 +311,15 @@
           "default": "ask",
           "description": "ナレッジ案の生成方法"
         },
+        "totonoeKnowledge.languageModel": {
+          "type": "string",
+          "default": "auto",
+          "examples": [
+            "auto",
+            "ask"
+          ],
+          "description": "AI登録に使用するモデル。autoはGitHub Copilot Auto（対象プランでは10%割引）、askは毎回選択、それ以外はVS Code Language Model IDとして扱います"
+        },
         "totonoeKnowledge.secretScanning.enabled": {
           "type": "boolean",
           "default": true,

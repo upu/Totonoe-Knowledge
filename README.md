@@ -49,7 +49,7 @@ SQLiteはMarkdownを高速に検索するための再生成可能な派生デー
 
 先頭の2コマンドでは登録時に生成方法を選択します。AIを使うかどうか決めている場合は、それぞれの直接コマンドも使用できます。
 
-- `AIでナレッジ案を作る`: VS Codeで利用可能なAIモデルを選び、タイトル、要約、種別、キーワード、本文を生成
+- `AIでナレッジ案を作る`: 設定に従ってVS CodeのAIモデルを自動選択または確認し、タイトル、要約、種別、キーワード、本文を生成
 - `AIを使わずナレッジ案を作る`: 構造化済みMarkdownをローカルで読み込む。通常テキストでは入力用のひな形を生成
 
 AI生成時は分類を含む生成結果をMarkdownプレビューで直接確認・編集します。AIなしでは、`prepared_knowledge: "1"`形式ならtitle、summary、type、keywordsと固定本文セクションを再入力させずプレビューへ反映し、通常テキストなら従来の入力用ひな形を作ります。詳細は [docs/PREPARED_KNOWLEDGE.md](docs/PREPARED_KNOWLEDGE.md) を参照してください。AIの構造化出力は実行時に検証され、失敗した場合はAIを使わない登録へ安全に切り替えられます。
@@ -118,11 +118,14 @@ artifactは14日間保存されるpre-alphaビルドです。機密ナレッジ�
 |---|---:|---|
 | `totonoeKnowledge.repositoryPath` | `knowledge` | 外部フォルダーを選択していない場合のワークスペース内保存先 |
 | `totonoeKnowledge.generator` | `ask` | `ask` / `template` / `languageModel` |
+| `totonoeKnowledge.languageModel` | `auto` | `auto` は GitHub Copilot Auto（対象プランでは10%割引）、`ask` は毎回選択、ほかの値は VS Code Language Model ID |
 | `totonoeKnowledge.secretScanning.enabled` | `true` | 外部送信前と登録プレビュー作成時の秘密情報候補検査 |
 | `totonoeKnowledge.embedding.provider` | `disabled` | `disabled` / ローカルの `ollama` |
 | `totonoeKnowledge.embedding.ollama.endpoint` | `http://127.0.0.1:11434` | HTTP loopbackのみ |
 | `totonoeKnowledge.embedding.ollama.model` | `embeddinggemma` | Ollamaで取得済みのモデル名 |
 | `totonoeKnowledge.embedding.minimumSimilarity` | `0.45` | 意味候補として採用する類似度下限 |
+
+`totonoeKnowledge.languageModel` に固定モデルを設定する場合は、いったん `ask` にしてモデル選択画面の詳細欄に表示されるIDを確認できます。GitHub Copilot Autoまたは固定モデルが利用できない場合だけ選択画面へ戻ります。
 
 既定では先頭ワークスペースと `repositoryPath`を使用します。別cloneしたナレッジ専用リポジトリは `Select Knowledge Repository Folder` で明示的に選択できます。選択中の場所は `Show Knowledge Repository` で確認でき、`Use Workspace Repository`で従来のワークスペース相対パスへ戻せます。詳細は [docs/REPOSITORY_SELECTION.md](docs/REPOSITORY_SELECTION.md) を参照してください。
 
